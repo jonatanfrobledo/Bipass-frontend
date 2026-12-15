@@ -83,7 +83,8 @@ export const updateUser = (id, userData) =>
       lastName: userData.lastName,
       email: userData.email,
       phoneNumber: userData.phoneNumber || "No especificado",
-      role: userData.role
+      role: userData.role,
+      ...(userData.isActive !== undefined ? { isActive: userData.isActive } : {})
     }),
   });
 

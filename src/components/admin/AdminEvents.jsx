@@ -65,7 +65,8 @@ const AdminEvents = () => {
     lastName: '',
     email: '',
     phoneNumber: '',
-    role: 'User'
+    role: 'User',
+    isActive: true
   });
 
   const fetchData = async () => {
@@ -273,18 +274,23 @@ const AdminEvents = () => {
 
   const handleOpenEditUserModal = (user) => {
     setUserToEdit(user);
-    
+
     let rawRole = user.role !== undefined ? user.role : user.Role;
     if (rawRole === 0 || String(rawRole).toLowerCase() === 'client' || String(rawRole).toLowerCase() === 'user') rawRole = 'User';
     if (rawRole === 1 || String(rawRole).toLowerCase() === 'organizer') rawRole = 'Organizer';
     if (rawRole === 2 || String(rawRole).toLowerCase() === 'superadmin' || String(rawRole).toLowerCase() === 'admin') rawRole = 'SuperAdmin';
+
+    const currentActive = user.isActive !== undefined
+      ? Boolean(user.isActive)
+      : (user.IsActive !== undefined ? Boolean(user.IsActive) : true);
 
     setUserFormData({
       firstName: user.firstName || user.FirstName || '',
       lastName: user.lastName || user.LastName || '',
       email: user.email || user.Email || '',
       phoneNumber: user.phoneNumber || user.PhoneNumber || user.phone || user.Phone || '3410000000',
-      role: rawRole || 'User'
+      role: rawRole || 'User',
+      isActive: currentActive
     });
     setShowEditUserModal(true);
   };
@@ -294,32 +300,40 @@ const AdminEvents = () => {
     setShowEditUserModal(false);
   };
 
-const handleSaveUserChanges = async (e) => {
-  e.preventDefault();
-  if (!userToEdit) return;
-  const userId = userToEdit.id || userToEdit.Id;
+  const handleSaveUserChanges = async (e) => {
+    e.preventDefault();
+    if (!userToEdit) return;
+    const userId = userToEdit.id || userToEdit.Id;
 
-  let roleNumber = 0;
-  if (userFormData.role === 'Organizer') roleNumber = 1;
-  if (userFormData.role === 'SuperAdmin') roleNumber = 2;
+    let roleNumber = 0;
+    if (userFormData.role === 'Organizer') roleNumber = 1;
+    if (userFormData.role === 'SuperAdmin') roleNumber = 2;
 
-  try {
-    const payload = {
-      firstName: userFormData.firstName,
-      lastName: userFormData.lastName,
-      email: userFormData.email,
-      phoneNumber: userFormData.phoneNumber || "3410000000",
-      role: roleNumber
-    };
+    try {
+      const payload = {
+        firstName: userFormData.firstName,
+        lastName: userFormData.lastName,
+        email: userFormData.email,
+        phoneNumber: userFormData.phoneNumber || "3410000000",
+        role: roleNumber,
+        isActive: Boolean(userFormData.isActive)
+      };
 
-    await updateUser(userId, payload);
-    setShowEditUserModal(false);
-    fetchData(); 
-  } catch (error) {
-    console.error("Error al actualizar usuario:", error);
-    alert("No se pudo actualizar el usuario: " + error.message);
-  }
-};
+      await updateUser(userId, payload);
+      setUsers((prev) =>
+        prev.map((u) =>
+          (u.id || u.Id) === userId
+            ? { ...u, isActive: Boolean(userFormData.isActive), IsActive: Boolean(userFormData.isActive) }
+            : u
+        )
+      );
+      setShowEditUserModal(false);
+      fetchData();
+    } catch (error) {
+      console.error("Error al actualizar usuario:", error);
+      alert("No se pudo actualizar el usuario: " + error.message);
+    }
+  };
 
   const handleOpenDeleteUserModal = (user) => {
     setUserToDelete(user);
@@ -337,11 +351,16 @@ const handleSaveUserChanges = async (e) => {
 
     try {
       await deleteUser(userId);
-      setUsers(users.filter(u => (u.id || u.Id) !== userId));
+      setUsers((prev) =>
+        prev.map((u) =>
+          (u.id || u.Id) === userId ? { ...u, isActive: false, IsActive: false } : u
+        )
+      );
       handleCloseDeleteUserModal();
     } catch (error) {
       console.error("Error al eliminar usuario:", error);
-      alert("No se pudo eliminar el usuario: " + error.message);
+      alert(error?.message || "No se pudo eliminar el usuario.");
+      handleCloseDeleteUserModal();
     }
   };
 
@@ -491,7 +510,7 @@ const handleSaveUserChanges = async (e) => {
           <>
             <div className="mb-4">
               <h2 className="text-white fw-bold">Base de Usuarios Registrados ({users.length})</h2>
-              <p className="text-muted">Modifica roles o da de baja usuarios de la plataforma.</p>
+              <p className="text-muted">Visualiza usuarios activos e inactivos, consulta sus entradas o eventos publicados y administra roles o bajas lógicas.</p>
             </div>
 
             <Card className="border-0 shadow-lg" style={{ background: 'rgba(255, 255, 255, 0.03)', backdropFilter: 'blur(16px)', borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
@@ -504,13 +523,16 @@ const handleSaveUserChanges = async (e) => {
                         <th className="py-3 text-muted small text-uppercase">Nombre y Apellido</th>
                         <th className="py-3 text-muted small text-uppercase">Correo Electrónico</th>
                         <th className="py-3 text-muted small text-uppercase">Rol del Sistema</th>
+                        <th className="py-3 text-muted small text-uppercase">Estado</th>
+                        <th className="py-3 text-muted small text-uppercase">Entradas</th>
+                        <th className="py-3 text-muted small text-uppercase">Eventos Publicados</th>
                         <th className="text-end pe-4 py-3 text-muted small text-uppercase">Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
                       {users.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="text-center py-5 text-muted">
+                          <td colSpan="8" className="text-center py-5 text-muted">
                             No se encontraron usuarios registrados en el sistema.
                           </td>
                         </tr>
@@ -521,6 +543,10 @@ const handleSaveUserChanges = async (e) => {
                           const usrEmail = usr.email || usr.Email;
                           const rawRole = usr.role !== undefined ? usr.role : usr.Role;
                           const roleInfo = formatRole(rawRole);
+                          const isActive = usr.isActive !== undefined ? Boolean(usr.isActive) : (usr.IsActive !== undefined ? Boolean(usr.IsActive) : true);
+                          const ticketsCount = usr.ticketsCount ?? usr.TicketsCount ?? 0;
+                          const isOrganizer = rawRole === 1 || String(rawRole).toLowerCase() === 'organizer';
+                          const publishedEventsCount = usr.publishedEventsCount ?? usr.PublishedEventsCount ?? 0;
 
                           return (
                             <tr key={usrId} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)', transition: 'background 0.2s' }}>
@@ -531,6 +557,17 @@ const handleSaveUserChanges = async (e) => {
                                 <span className={`badge bg-${roleInfo.variant} bg-opacity-25 text-${roleInfo.variant} border border-${roleInfo.variant} border-opacity-25 px-3 py-2 fw-semibold`} style={{ borderRadius: '8px' }}>
                                   {roleInfo.label}
                                 </span>
+                              </td>
+                              <td>
+                                <span className={`badge ${isActive ? 'bg-success text-success' : 'bg-secondary text-light'} bg-opacity-25 px-3 py-2 fw-semibold`} style={{ borderRadius: '8px' }}>
+                                  {isActive ? 'Activo' : 'Inactivo'}
+                                </span>
+                              </td>
+                              <td className="text-white fw-semibold">
+                                {ticketsCount}
+                              </td>
+                              <td className="text-white fw-semibold">
+                                {isOrganizer ? publishedEventsCount : '—'}
                               </td>
                               <td className="text-end pe-4">
                                 <Button 
@@ -546,6 +583,7 @@ const handleSaveUserChanges = async (e) => {
                                   size="sm" 
                                   variant="outline-danger" 
                                   className="px-3" 
+                                  disabled={!isActive}
                                   onClick={() => handleOpenDeleteUserModal(usr)}
                                   style={{ borderRadius: '8px' }}
                                 >
@@ -596,7 +634,7 @@ const handleSaveUserChanges = async (e) => {
                 />
               </Form.Group>
 
-              <Row>
+              <Row className="mb-3">
                 <Col md={12}>
                   <Form.Group className="mb-3">
                     <Form.Label className="text-muted small fw-semibold text-uppercase">Modalidad de Asistencia</Form.Label>
@@ -620,7 +658,7 @@ const handleSaveUserChanges = async (e) => {
 
                 {(eventFormData.modalityType === 'Online' || eventFormData.modalityType === 'Hibrido') && (
                   <Col md={12}>
-                    <Form.Group className="mb-3">
+                    <Form.Group className="mb-0">
                       <Form.Label className="text-muted small fw-semibold text-uppercase">Link de Transmisión (Streaming URL)</Form.Label>
                       <InputGroup className="custom-input-group">
                         <InputGroup.Text className="datetime-icon-bg"><FaVideo /></InputGroup.Text>
@@ -690,9 +728,9 @@ const handleSaveUserChanges = async (e) => {
                 )}
               </Form.Group>
 
-              <Row>
+              <Row className="mb-3">
                 <Col md={6}>
-                  <Form.Group className="mb-3">
+                  <Form.Group className="mb-0">
                     <Form.Label className="text-muted small fw-semibold text-uppercase">Fecha y Hora</Form.Label>
                     <Form.Control
                       type="datetime-local"
@@ -704,7 +742,7 @@ const handleSaveUserChanges = async (e) => {
                   </Form.Group>
                 </Col>
                 <Col md={6}>
-                  <Form.Group className="mb-3">
+                  <Form.Group className="mb-0">
                     <Form.Label className="text-muted small fw-semibold text-uppercase">Nombre del Venue / Lugar</Form.Label>
                     <Form.Control
                       type="text"
@@ -721,7 +759,7 @@ const handleSaveUserChanges = async (e) => {
                 </Col>
               </Row>
 
-              <div className="p-3 rounded mb-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <div className="p-3 rounded mb-0" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)' }}>
                 <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                   <span className="text-white fw-bold small"><FaTicketAlt className="me-2 text-warning" /> Tipos de Entradas y Precios</span>
                   <div className="d-flex gap-1 flex-wrap">
@@ -821,12 +859,12 @@ const handleSaveUserChanges = async (e) => {
         <Modal show={showDeleteUserModal} onHide={handleCloseDeleteUserModal} centered>
           <Modal.Header closeButton className="bg-dark text-white border-0 pb-0">
             <Modal.Title className="fw-bold d-flex align-items-center gap-2">
-              <FaExclamationTriangle className="text-danger" /> Dar de Baja Usuario
+              <FaExclamationTriangle className="text-warning" /> Dar de Baja Usuario (Borrado Lógico)
             </Modal.Title>
           </Modal.Header>
           <Modal.Body className="bg-dark text-white p-4 text-center">
-            <p className="text-muted mb-2">¿Estás seguro de eliminar permanentemente al usuario?</p>
-            <h5 className="text-white fw-bold mb-3">
+            <p className="text-muted mb-2">Se desactivará al usuario si no tiene compras/entradas ni eventos publicados:</p>
+            <h5 className="text-white fw-bold mb-2">
               {userToDelete?.firstName || userToDelete?.FirstName} {userToDelete?.lastName || userToDelete?.LastName}
             </h5>
             <p className="text-muted small mb-0">Correo: {userToDelete?.email || userToDelete?.Email}</p>
@@ -836,7 +874,7 @@ const handleSaveUserChanges = async (e) => {
               Cancelar
             </Button>
             <Button variant="danger" onClick={handleConfirmDeleteUser} className="px-4 fw-semibold rounded-pill">
-              Sí, Eliminar Usuario
+              Sí, Dar de Baja
             </Button>
           </Modal.Footer>
         </Modal>
@@ -892,6 +930,18 @@ const handleSaveUserChanges = async (e) => {
               </Form.Group>
 
               <Form.Group className="mb-3">
+                <Form.Label className="text-muted small fw-semibold text-uppercase">Estado del Usuario</Form.Label>
+                <Form.Select
+                  value={userFormData.isActive ? 'true' : 'false'}
+                  onChange={(e) => setUserFormData({ ...userFormData, isActive: e.target.value === 'true' })}
+                  style={{ backgroundColor: 'rgba(20, 20, 30, 0.95)', borderColor: 'rgba(255, 255, 255, 0.15)', color: '#fff', borderRadius: '8px' }}
+                >
+                  <option value="true" className="bg-dark text-white">Activo</option>
+                  <option value="false" className="bg-dark text-white">Inactivo</option>
+                </Form.Select>
+              </Form.Group>
+
+              <Form.Group className="mb-0">
                 <Form.Label className="text-muted small fw-semibold text-uppercase">Rol del Sistema</Form.Label>
                 <Form.Select
                   value={userFormData.role}
